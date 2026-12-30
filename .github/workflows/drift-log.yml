@@ -1,0 +1,44 @@
+name: Update drift log
+
+on:
+  schedule:
+    - cron: "0 0 * * *" # 07:00 WIB
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - scripts/**
+      - .github/workflows/drift-log.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: drift-log
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Draw contributions
+        run: python3 scripts/drift_log.py
+        env:
+          GITHUB_USER: ${{ github.repository_owner }}
+          GITHUB_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
+
+      - name: Commit changes
+        run: |
+          git add assets/contributions-dark.svg assets/contributions-light.svg
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: update drift log"
+          git pull --rebase
+          git push
